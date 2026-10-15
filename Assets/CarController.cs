@@ -23,6 +23,7 @@ public class CarController : MonoBehaviour
         moveInput = 0f;
         if (Keyboard.current.wKey.isPressed || Keyboard.current.upArrowKey.isPressed) moveInput += 1f;
         if (Keyboard.current.sKey.isPressed || Keyboard.current.downArrowKey.isPressed) moveInput -= 1f;
+        Debug.Log("Move input: " + moveInput);
 
         // Check for A/D or Left/Right arrow keys for steering
         turnInput = 0f;
