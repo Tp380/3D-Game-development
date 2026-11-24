@@ -9,7 +9,7 @@ public class CameraFollow : MonoBehaviour
     public Vector3 offset = new Vector3(0f, 3f, -6f); // Position relative to the car
     public float smoothSpeed = 10f; // How smoothly the camera catches up
 
-    void FixedUpdate()
+    void LateUpdate()
     {
         if (target == null) return;
 
