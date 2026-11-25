@@ -1,4 +1,8 @@
+using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
+using TMPro;
 
 public class CarController : MonoBehaviour
 {
@@ -11,11 +15,24 @@ public class CarController : MonoBehaviour
     [Header("Collision Settings")]
     public LayerMask wallLayer;
 
+    [Header("Lap & Checkpoint UI")]
+    public int totalLaps = 3;
+    public List<Collider> checkpoints = new List<Collider>();
+    public Transform finishLine;
+    public TextMeshProUGUI lapText;
+    public TextMeshProUGUI positionText;
+    public GameObject finishText;
+
     private float currentSpeed;
     private float moveInput;
     private float turnInput;
     private Rigidbody rb;
     private BoxCollider boxCol;
+
+    private int currentLap = 1;
+    private int nextCheckpoint = 0;
+    private bool raceFinished = false;
+    private AIRacerProgress[] aiRacers;
 
     void Start()
     {
@@ -23,6 +40,24 @@ public class CarController : MonoBehaviour
         boxCol = GetComponent<BoxCollider>();
         rb.isKinematic = true;
         rb.interpolation = RigidbodyInterpolation.Interpolate;
+
+        if (finishLine == null)
+        {
+            GameObject finishObj = GameObject.FindGameObjectWithTag("FinishLine");
+            if (finishObj != null) finishLine = finishObj.transform;
+        }
+
+        aiRacers = FindObjectsByType<AIRacerProgress>(FindObjectsSortMode.None);
+        foreach (AIRacerProgress ai in aiRacers)
+        {
+            ai.Init(checkpoints);
+        }
+
+        if (lapText != null)
+            lapText.text = $"Lap: {currentLap} / {totalLaps}";
+
+        if (finishText != null)
+            finishText.SetActive(false);
     }
 
     void Update()
@@ -36,6 +71,9 @@ public class CarController : MonoBehaviour
             currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, acceleration * Time.deltaTime);
         else
             currentSpeed = Mathf.MoveTowards(currentSpeed, 0f, deceleration * Time.deltaTime);
+
+        if (!raceFinished)
+            UpdateRacePosition();
     }
 
     void FixedUpdate()
@@ -94,7 +132,7 @@ public class CarController : MonoBehaviour
             }
         }
 
-        // 3. Smooth 360-degree collision separation against AI cars (front, sides, and rear)
+        // 3. Smooth 360-degree collision separation against AI cars
         if (boxCol != null)
         {
             Vector3 worldCenter = nextPosition + nextRotation * Vector3.Scale(boxCol.center, transform.lossyScale);
@@ -115,7 +153,7 @@ public class CarController : MonoBehaviour
                     if (pushDir.sqrMagnitude > 0.0001f)
                     {
                         nextPosition += pushDir.normalized * pushDist;
-                        currentSpeed *= 0.98f; // Tiny 2% rub penalty, no bounce-back stutter
+                        currentSpeed *= 0.98f;
                     }
                 }
             }
@@ -123,5 +161,77 @@ public class CarController : MonoBehaviour
 
         rb.MovePosition(nextPosition);
         rb.MoveRotation(nextRotation);
+    }
+
+    private void UpdateRacePosition()
+    {
+        if (positionText == null || checkpoints.Count == 0) return;
+
+        int completedGates = (currentLap - 1) * (checkpoints.Count + 1) + nextCheckpoint;
+        Transform target = (nextCheckpoint < checkpoints.Count)
+            ? checkpoints[nextCheckpoint].transform
+            : finishLine;
+
+        float dist = target != null ? Vector3.Distance(transform.position, target.position) : 0f;
+        float playerScore = completedGates * 100000f - dist;
+
+        int rank = 1;
+        if (aiRacers != null)
+        {
+            foreach (AIRacerProgress ai in aiRacers)
+            {
+                if (ai != null && ai.GetProgressScore(finishLine) > playerScore)
+                    rank++;
+            }
+        }
+
+        int totalRacers = 1 + (aiRacers != null ? aiRacers.Length : 0);
+        positionText.text = $"Pos: {GetOrdinal(rank)} / {totalRacers}";
+    }
+
+    private string GetOrdinal(int rank)
+    {
+        return rank switch
+        {
+            1 => "1st",
+            2 => "2nd",
+            3 => "3rd",
+            _ => $"{rank}th"
+        };
+    }
+
+    private void OnTriggerEnter(Collider other)
+    {
+        if (raceFinished) return;
+
+        if (nextCheckpoint < checkpoints.Count && other == checkpoints[nextCheckpoint])
+        {
+            nextCheckpoint++;
+        }
+        else if (other.CompareTag("FinishLine") && nextCheckpoint >= checkpoints.Count)
+        {
+            nextCheckpoint = 0;
+            currentLap++;
+
+            if (currentLap > totalLaps)
+            {
+                raceFinished = true;
+                if (lapText != null)
+                    lapText.text = $"Lap: {totalLaps} / {totalLaps}";
+                if (finishText != null)
+                    finishText.SetActive(true);
+                StartCoroutine(EndGameAfterDelay());
+            }
+            else if (lapText != null)
+            {
+                lapText.text = $"Lap: {currentLap} / {totalLaps}";
+            }
+        }
+    }
+
+    private IEnumerator EndGameAfterDelay()
+    {
+        yield return new WaitForSeconds(5f);
+        SceneManager.LoadScene("MainMenu");
     }
 }
