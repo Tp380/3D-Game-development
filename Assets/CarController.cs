@@ -21,6 +21,9 @@ public class CarController : MonoBehaviour
     public Transform finishLine;
     public TextMeshProUGUI lapText;
     public TextMeshProUGUI positionText;
+    public TextMeshProUGUI timerText;
+    public TextMeshProUGUI splitText;
+    public TextMeshProUGUI countdownText;
     public GameObject finishText;
 
     private float currentSpeed;
@@ -31,8 +34,14 @@ public class CarController : MonoBehaviour
 
     private int currentLap = 1;
     private int nextCheckpoint = 0;
+    private bool raceStarted = false;
     private bool raceFinished = false;
     private AIRacerProgress[] aiRacers;
+    private AICarController[] aiControllers;
+
+    private float raceTimer = 0f;
+    private float lapStartTime = 0f;
+    private List<string> lapSplits = new List<string>();
 
     void Start()
     {
@@ -53,15 +62,79 @@ public class CarController : MonoBehaviour
             ai.Init(checkpoints);
         }
 
+        aiControllers = FindObjectsByType<AICarController>(FindObjectsSortMode.None);
+
         if (lapText != null)
             lapText.text = $"Lap: {currentLap} / {totalLaps}";
 
+        if (timerText != null)
+            timerText.text = "Time: 00:00.00";
+
+        if (splitText != null)
+            splitText.text = "";
+
         if (finishText != null)
             finishText.SetActive(false);
+
+        UpdateRacePosition();
+        StartCoroutine(StartCountdown());
+    }
+
+    private IEnumerator StartCountdown()
+    {
+        raceStarted = false;
+        SetAIActive(false);
+
+        if (countdownText != null)
+        {
+            countdownText.gameObject.SetActive(true);
+
+            countdownText.text = "3";
+            yield return new WaitForSeconds(1f);
+
+            countdownText.text = "2";
+            yield return new WaitForSeconds(1f);
+
+            countdownText.text = "1";
+            yield return new WaitForSeconds(1f);
+
+            countdownText.text = "GO!";
+        }
+        else
+        {
+            yield return new WaitForSeconds(3f);
+        }
+
+        raceStarted = true;
+        SetAIActive(true);
+
+        if (countdownText != null)
+        {
+            yield return new WaitForSeconds(1f);
+            countdownText.gameObject.SetActive(false);
+        }
+    }
+
+    private void SetAIActive(bool isActive)
+    {
+        if (aiControllers == null) return;
+        foreach (AICarController ai in aiControllers)
+        {
+            if (ai != null)
+                ai.enabled = isActive;
+        }
     }
 
     void Update()
     {
+        if (!raceStarted)
+        {
+            moveInput = 0f;
+            turnInput = 0f;
+            currentSpeed = 0f;
+            return;
+        }
+
         moveInput = Input.GetAxis("Vertical");
         turnInput = Input.GetAxis("Horizontal");
 
@@ -73,11 +146,19 @@ public class CarController : MonoBehaviour
             currentSpeed = Mathf.MoveTowards(currentSpeed, 0f, deceleration * Time.deltaTime);
 
         if (!raceFinished)
+        {
+            raceTimer += Time.deltaTime;
+            if (timerText != null)
+                timerText.text = $"Time: {FormatTime(raceTimer)}";
+
             UpdateRacePosition();
+        }
     }
 
     void FixedUpdate()
     {
+        if (!raceStarted) return;
+
         float moveDistance = currentSpeed * Time.fixedDeltaTime;
         Vector3 moveVector = transform.forward * moveDistance;
         Vector3 nextPosition = rb.position;
@@ -163,6 +244,25 @@ public class CarController : MonoBehaviour
         rb.MoveRotation(nextRotation);
     }
 
+    private string FormatTime(float timeInSeconds)
+    {
+        int minutes = Mathf.FloorToInt(timeInSeconds / 60f);
+        int seconds = Mathf.FloorToInt(timeInSeconds % 60f);
+        int hundredths = Mathf.FloorToInt((timeInSeconds * 100f) % 100f);
+        return $"{minutes:00}:{seconds:00}.{hundredths:00}";
+    }
+
+    private void RecordLapSplit(int completedLap)
+    {
+        float lapDuration = raceTimer - lapStartTime;
+        lapStartTime = raceTimer;
+
+        lapSplits.Add($"Lap {completedLap}: {FormatTime(lapDuration)}");
+
+        if (splitText != null)
+            splitText.text = string.Join("\n", lapSplits);
+    }
+
     private void UpdateRacePosition()
     {
         if (positionText == null || checkpoints.Count == 0) return;
@@ -202,7 +302,7 @@ public class CarController : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        if (raceFinished) return;
+        if (!raceStarted || raceFinished) return;
 
         if (nextCheckpoint < checkpoints.Count && other == checkpoints[nextCheckpoint])
         {
@@ -210,6 +310,7 @@ public class CarController : MonoBehaviour
         }
         else if (other.CompareTag("FinishLine") && nextCheckpoint >= checkpoints.Count)
         {
+            RecordLapSplit(currentLap);
             nextCheckpoint = 0;
             currentLap++;
 
