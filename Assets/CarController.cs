@@ -11,12 +11,23 @@ public class CarController : MonoBehaviour
     public float acceleration = 10f;
     public float deceleration = 10f;
     public float turnSpeed = 100f;
+    [HideInInspector] public float speedMultiplier = 1f;
+
+    [Header("Wheel Visuals")]
+    public Transform frontLeftWheel;
+    public Transform frontRightWheel;
+    public Transform rearLeftWheel;
+    public Transform rearRightWheel;
+    public float wheelRadius = 0.35f;
+    public float maxSteerAngle = 25f;
 
     [Header("Collision Settings")]
     public LayerMask wallLayer;
+    public LayerMask groundLayer;
 
     [Header("Lap & Checkpoint UI")]
     public int totalLaps = 3;
+    public bool skipCountdown = false;
     public List<Collider> checkpoints = new List<Collider>();
     public Transform finishLine;
     public TextMeshProUGUI lapText;
@@ -29,6 +40,7 @@ public class CarController : MonoBehaviour
     private float currentSpeed;
     private float moveInput;
     private float turnInput;
+    private float wheelSpinAngle = 0f;
     private Rigidbody rb;
     private BoxCollider boxCol;
 
@@ -47,8 +59,15 @@ public class CarController : MonoBehaviour
     {
         rb = GetComponent<Rigidbody>();
         boxCol = GetComponent<BoxCollider>();
-        rb.isKinematic = true;
-        rb.interpolation = RigidbodyInterpolation.Interpolate;
+
+        if (rb != null)
+        {
+            rb.isKinematic = true;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+        }
+
+        // Clean out any empty or deleted checkpoint references
+        checkpoints.RemoveAll(cp => cp == null);
 
         if (finishLine == null)
         {
@@ -59,7 +78,8 @@ public class CarController : MonoBehaviour
         aiRacers = FindObjectsByType<AIRacerProgress>(FindObjectsSortMode.None);
         foreach (AIRacerProgress ai in aiRacers)
         {
-            ai.Init(checkpoints);
+            if (ai != null)
+                ai.Init(checkpoints);
         }
 
         aiControllers = FindObjectsByType<AICarController>(FindObjectsSortMode.None);
@@ -77,7 +97,18 @@ public class CarController : MonoBehaviour
             finishText.SetActive(false);
 
         UpdateRacePosition();
-        StartCoroutine(StartCountdown());
+
+        if (skipCountdown)
+        {
+            raceStarted = true;
+            SetAIActive(true);
+            if (countdownText != null)
+                countdownText.gameObject.SetActive(false);
+        }
+        else
+        {
+            StartCoroutine(StartCountdown());
+        }
     }
 
     private IEnumerator StartCountdown()
@@ -138,7 +169,7 @@ public class CarController : MonoBehaviour
         moveInput = Input.GetAxis("Vertical");
         turnInput = Input.GetAxis("Horizontal");
 
-        float targetSpeed = moveInput * maxSpeed;
+        float targetSpeed = moveInput * maxSpeed * speedMultiplier;
 
         if (Mathf.Abs(moveInput) > 0.01f)
             currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, acceleration * Time.deltaTime);
@@ -153,11 +184,31 @@ public class CarController : MonoBehaviour
 
             UpdateRacePosition();
         }
+
+        RotateWheels();
+    }
+
+    private void RotateWheels()
+    {
+        float circumference = 2f * Mathf.PI * Mathf.Max(wheelRadius, 0.05f);
+        float spinDegrees = (currentSpeed * Time.deltaTime / circumference) * 360f;
+        wheelSpinAngle = (wheelSpinAngle + spinDegrees) % 360f;
+
+        float steerAngle = turnInput * maxSteerAngle;
+
+        if (frontLeftWheel != null)
+            frontLeftWheel.localRotation = Quaternion.Euler(wheelSpinAngle, steerAngle, 0f);
+        if (frontRightWheel != null)
+            frontRightWheel.localRotation = Quaternion.Euler(wheelSpinAngle, steerAngle, 0f);
+        if (rearLeftWheel != null)
+            rearLeftWheel.localRotation = Quaternion.Euler(wheelSpinAngle, 0f, 0f);
+        if (rearRightWheel != null)
+            rearRightWheel.localRotation = Quaternion.Euler(wheelSpinAngle, 0f, 0f);
     }
 
     void FixedUpdate()
     {
-        if (!raceStarted) return;
+        if (!raceStarted || rb == null) return;
 
         float moveDistance = currentSpeed * Time.fixedDeltaTime;
         Vector3 moveVector = transform.forward * moveDistance;
@@ -240,6 +291,32 @@ public class CarController : MonoBehaviour
             }
         }
 
+        // 4. Follow bridge/terrain elevation and slope using front & rear axle probes
+        float axleOffset = boxCol != null ? boxCol.size.z * transform.lossyScale.z * 0.4f : 1.5f;
+        Vector3 forwardFlat = Vector3.ProjectOnPlane(nextRotation * Vector3.forward, Vector3.up).normalized;
+
+        Vector3 frontOrigin = nextPosition + forwardFlat * axleOffset + Vector3.up * 2.5f;
+        Vector3 rearOrigin = nextPosition - forwardFlat * axleOffset + Vector3.up * 2.5f;
+
+        bool hitFront = Physics.Raycast(frontOrigin, Vector3.down, out RaycastHit frontHit, 6f, groundLayer, QueryTriggerInteraction.Ignore);
+        bool hitRear = Physics.Raycast(rearOrigin, Vector3.down, out RaycastHit rearHit, 6f, groundLayer, QueryTriggerInteraction.Ignore);
+
+        if (hitFront && hitRear)
+        {
+            float midY = (frontHit.point.y + rearHit.point.y) * 0.5f;
+            nextPosition.y = midY;
+
+            Vector3 slopeForward = (frontHit.point - rearHit.point).normalized;
+            Vector3 avgNormal = (frontHit.normal + rearHit.normal).normalized;
+            Quaternion slopeRotation = Quaternion.LookRotation(slopeForward, avgNormal);
+            nextRotation = Quaternion.Slerp(nextRotation, slopeRotation, 20f * Time.fixedDeltaTime);
+        }
+        else if (hitFront || hitRear)
+        {
+            RaycastHit singleHit = hitFront ? frontHit : rearHit;
+            nextPosition.y = singleHit.point.y;
+        }
+
         rb.MovePosition(nextPosition);
         rb.MoveRotation(nextRotation);
     }
@@ -268,7 +345,7 @@ public class CarController : MonoBehaviour
         if (positionText == null || checkpoints.Count == 0) return;
 
         int completedGates = (currentLap - 1) * (checkpoints.Count + 1) + nextCheckpoint;
-        Transform target = (nextCheckpoint < checkpoints.Count)
+        Transform target = (nextCheckpoint < checkpoints.Count && checkpoints[nextCheckpoint] != null)
             ? checkpoints[nextCheckpoint].transform
             : finishLine;
 

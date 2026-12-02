@@ -14,7 +14,17 @@ public class AICarController : MonoBehaviour
     public float turnSpeed = 140f;
     [Range(0.3f, 1f)] public float cornerSlowdownFactor = 0.45f;
 
+    [Header("Wheel Visuals")]
+    public Transform frontLeftWheel;
+    public Transform frontRightWheel;
+    public Transform rearLeftWheel;
+    public Transform rearRightWheel;
+    public float wheelRadius = 0.35f;
+    public float maxSteerAngle = 25f;
+
     private float currentSpeed;
+    private float turnInput;
+    private float wheelSpinAngle = 0f;
     private Rigidbody rb;
 
     void Start()
@@ -22,6 +32,29 @@ public class AICarController : MonoBehaviour
         rb = GetComponent<Rigidbody>();
         rb.isKinematic = true;
         rb.interpolation = RigidbodyInterpolation.Interpolate;
+    }
+
+    void Update()
+    {
+        RotateWheels();
+    }
+
+    private void RotateWheels()
+    {
+        float circumference = 2f * Mathf.PI * Mathf.Max(wheelRadius, 0.05f);
+        float spinDegrees = (currentSpeed * Time.deltaTime / circumference) * 360f;
+        wheelSpinAngle = (wheelSpinAngle + spinDegrees) % 360f;
+
+        float steerAngle = turnInput * maxSteerAngle;
+
+        if (frontLeftWheel != null)
+            frontLeftWheel.localRotation = Quaternion.Euler(wheelSpinAngle, steerAngle, 0f);
+        if (frontRightWheel != null)
+            frontRightWheel.localRotation = Quaternion.Euler(wheelSpinAngle, steerAngle, 0f);
+        if (rearLeftWheel != null)
+            rearLeftWheel.localRotation = Quaternion.Euler(wheelSpinAngle, 0f, 0f);
+        if (rearRightWheel != null)
+            rearRightWheel.localRotation = Quaternion.Euler(wheelSpinAngle, 0f, 0f);
     }
 
     void FixedUpdate()
@@ -50,7 +83,7 @@ public class AICarController : MonoBehaviour
         float sharpTurnAngle = Mathf.Max(currentAngle, upcomingAngle * 0.85f);
 
         float signedAngle = Vector3.SignedAngle(transform.forward, directionToTarget, Vector3.up);
-        float turnInput = Mathf.Clamp(signedAngle / 25f, -1f, 1f);
+        turnInput = Mathf.Clamp(signedAngle / 25f, -1f, 1f);
 
         float targetSpeed = (sharpTurnAngle > 20f) ? maxSpeed * cornerSlowdownFactor : maxSpeed;
         float rate = (targetSpeed < currentSpeed) ? braking : acceleration;
