@@ -10,6 +10,10 @@ public class WaterZone : MonoBehaviour
         CarController player = other.GetComponentInParent<CarController>();
         if (player != null)
             player.speedMultiplier = waterSpeedMultiplier;
+
+        AICarController aiCar = other.GetComponentInParent<AICarController>();
+        if (aiCar != null)
+            aiCar.speedMultiplier = waterSpeedMultiplier;
     }
 
     private void OnTriggerExit(Collider other)
@@ -17,5 +21,9 @@ public class WaterZone : MonoBehaviour
         CarController player = other.GetComponentInParent<CarController>();
         if (player != null)
             player.speedMultiplier = 1f;
+
+        AICarController aiCar = other.GetComponentInParent<AICarController>();
+        if (aiCar != null)
+            aiCar.speedMultiplier = 1f;
     }
 }

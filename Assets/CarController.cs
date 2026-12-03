@@ -28,6 +28,7 @@ public class CarController : MonoBehaviour
     [Header("Lap & Checkpoint UI")]
     public int totalLaps = 3;
     public bool skipCountdown = false;
+    public bool playIntroCutscene = true;
     public List<Collider> checkpoints = new List<Collider>();
     public Transform finishLine;
     public TextMeshProUGUI lapText;
@@ -98,6 +99,21 @@ public class CarController : MonoBehaviour
 
         UpdateRacePosition();
 
+        if (playIntroCutscene)
+        {
+            raceStarted = false;
+            SetAIActive(false);
+            if (countdownText != null)
+                countdownText.gameObject.SetActive(false);
+        }
+        else
+        {
+            BeginRaceCountdown();
+        }
+    }
+
+    public void BeginRaceCountdown()
+    {
         if (skipCountdown)
         {
             raceStarted = true;

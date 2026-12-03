@@ -10362,6 +10362,10 @@ MonoBehaviour:
   braking: 30
   turnSpeed: 125
   cornerSlowdownFactor: 0.75
+  speedMultiplier: 1
+  groundLayer:
+    serializedVersion: 2
+    m_Bits: 0
   frontLeftWheel: {fileID: 3811981104366603685}
   frontRightWheel: {fileID: 965434436189498261}
   rearLeftWheel: {fileID: 9207640295355196041}
@@ -29625,6 +29629,7 @@ MonoBehaviour:
     m_Bits: 0
   totalLaps: 3
   skipCountdown: 0
+  playIntroCutscene: 0
   checkpoints:
   - {fileID: 201885515}
   - {fileID: 275013145}
