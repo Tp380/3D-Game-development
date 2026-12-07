@@ -27,6 +27,7 @@ public class AICarController : MonoBehaviour
     public float maxSteerAngle = 25f;
 
     private float currentSpeed;
+    public float CurrentSpeed => currentSpeed;
     private float turnInput;
     private float wheelSpinAngle = 0f;
     private Rigidbody rb;
@@ -39,6 +40,11 @@ public class AICarController : MonoBehaviour
 
         rb.isKinematic = true;
         rb.interpolation = RigidbodyInterpolation.Interpolate;
+
+        CarEngineAudio engineAudio = GetComponent<CarEngineAudio>();
+        if (engineAudio == null)
+            engineAudio = gameObject.AddComponent<CarEngineAudio>();
+        engineAudio.Configure(false);
     }
 
     void Update()

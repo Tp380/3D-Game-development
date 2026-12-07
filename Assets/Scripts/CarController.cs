@@ -39,6 +39,7 @@ public class CarController : MonoBehaviour
     public GameObject finishText;
 
     private float currentSpeed;
+    public float CurrentSpeed => currentSpeed;
     private float moveInput;
     private float turnInput;
     private float wheelSpinAngle = 0f;
@@ -110,6 +111,11 @@ public class CarController : MonoBehaviour
         {
             BeginRaceCountdown();
         }
+
+        CarEngineAudio engineAudio = GetComponent<CarEngineAudio>();
+        if (engineAudio == null)
+            engineAudio = gameObject.AddComponent<CarEngineAudio>();
+        engineAudio.Configure(true);
     }
 
     public void BeginRaceCountdown()
