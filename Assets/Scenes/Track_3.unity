@@ -2677,10 +2677,10 @@ MonoBehaviour:
   groundLayer:
     serializedVersion: 2
     m_Bits: 1
-  frontLeftWheel: {fileID: 0}
-  frontRightWheel: {fileID: 0}
-  rearLeftWheel: {fileID: 0}
-  rearRightWheel: {fileID: 0}
+  frontLeftWheel: {fileID: 2081825476}
+  frontRightWheel: {fileID: 299708530}
+  rearLeftWheel: {fileID: 28987497}
+  rearRightWheel: {fileID: 742546366}
   wheelRadius: 0.35
   maxSteerAngle: 25
 --- !u!54 &997910521
@@ -24453,10 +24453,10 @@ MonoBehaviour:
   groundLayer:
     serializedVersion: 2
     m_Bits: 1
-  frontLeftWheel: {fileID: 0}
-  frontRightWheel: {fileID: 0}
-  rearLeftWheel: {fileID: 0}
-  rearRightWheel: {fileID: 0}
+  frontLeftWheel: {fileID: 4727164168736767637}
+  frontRightWheel: {fileID: 8654031563472148645}
+  rearLeftWheel: {fileID: 771450664193593785}
+  rearRightWheel: {fileID: 8454839171533897370}
   wheelRadius: 0.35
   maxSteerAngle: 25
 --- !u!1 &6449892418719872195
